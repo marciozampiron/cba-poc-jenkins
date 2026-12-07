@@ -1,0 +1,8 @@
+site_name: ${{ values.name }}-bff
+site_description: BFF Node de ${{ values.name }}
+nav:
+  - Visao geral: index.md
+  - Esteira: esteira.md
+  - Operacao: operacao.md
+plugins:
+  - techdocs-core

@@ -1,0 +1,64 @@
+# Identidade do Backstage dentro do cluster.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: backstage, namespace: platform-poc}
+---
+# Leitura para a aba "Kubernetes" das paginas do catalogo (plugin kubernetes).
+# O plugin procura workloads pelo label backstage.io/kubernetes-id em todos os
+# namespaces, por isso ClusterRole; nao inclui Secrets.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: backstage-k8s-read}
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, services, configmaps, limitranges, resourcequotas, events]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets, daemonsets]
+    verbs: [get, list, watch]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: backstage-k8s-read}
+subjects: [{kind: ServiceAccount, name: backstage, namespace: platform-poc}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: backstage-k8s-read}
+---
+# Operacao pelo portal, so no namespace `apps` (a plataforma em si, em
+# platform-poc, nao pode ser alterada):
+#   - "Remover aplicacao": apaga Deployments, Services e Ingresses;
+#   - "Escalar aplicacao": patch em deployments/scale;
+#   - "Rollback da aplicacao": le os ReplicaSets e faz patch no template do Deployment.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: backstage-decommission, namespace: apps}
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, patch, delete]
+  - apiGroups: [apps]
+    resources: [deployments/scale]
+    verbs: [get, patch]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [services]
+    verbs: [get, list, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: backstage-decommission, namespace: apps}
+subjects: [{kind: ServiceAccount, name: backstage, namespace: platform-poc}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: backstage-decommission}

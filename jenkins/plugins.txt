@@ -1,0 +1,21 @@
+# Toda a configuracao do Jenkins vem daqui + casc/. Nada e clicado na UI.
+configuration-as-code
+job-dsl
+matrix-auth
+# Fornece o triggeringUsersAuthorizationStrategy usado em casc/jenkins.yaml.
+authorize-project
+
+# Descoberta automatica de repos: o job nasce sozinho quando o template
+# cria o repositorio. E por isso que nao existe custom action chamando a
+# API do Jenkins a partir do Backstage.
+github-branch-source
+
+workflow-aggregator
+workflow-multibranch
+pipeline-stage-view
+git
+
+credentials-binding
+timestamper
+ws-cleanup
+antisamy-markup-formatter

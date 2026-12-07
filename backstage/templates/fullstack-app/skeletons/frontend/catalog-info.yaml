@@ -1,0 +1,28 @@
+# O System e a API sao declarados no repositorio do BFF.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ${{ values.name }}-frontend
+  description: Frontend React de ${{ values.name }}
+  annotations:
+    github.com/project-slug: ${{ values.repoOwner }}/${{ values.name }}-frontend
+    backstage.io/kubernetes-id: ${{ values.name }}
+    # Aba "Jenkins": builds do pipeline multibranch deste repositorio.
+    jenkins.io/job-full-name: poc-golden-path/${{ values.name }}-frontend
+    # Aba "Docs": mkdocs.yml + docs/ deste repositorio.
+    backstage.io/techdocs-ref: dir:.
+  tags: [react, frontend, golden-path]
+  links:
+    - url: http://${{ values.name }}.localhost:8088
+      title: Abrir aplicacao
+      icon: web
+    - url: http://localhost:8080/job/poc-golden-path/job/${{ values.name }}-frontend/
+      title: Esteira no Jenkins
+      icon: dashboard
+spec:
+  type: website
+  lifecycle: experimental
+  owner: ${{ values.owner }}
+  system: ${{ values.name }}
+  consumesApis: [${{ values.name }}-api]
+  dependsOn: [component:default/${{ values.name }}-bff]

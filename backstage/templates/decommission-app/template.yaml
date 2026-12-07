@@ -1,0 +1,77 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: decommission-app
+  title: Remover aplicacao
+  description: |
+    Descomissiona uma aplicacao criada pelo golden path: remove os workloads do
+    Kubernetes, apaga os repositorios no GitHub e tira System, Components e API
+    do catalogo. So apaga repositorios com o topico golden-path.
+  tags:
+    - golden-path
+    - decommission
+spec:
+  owner: group:default/platform
+  type: service
+
+  parameters:
+    - title: Aplicacao
+      required: [system, confirmation]
+      properties:
+        system:
+          title: Aplicacao (System do catalogo)
+          type: string
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: [System]
+            defaultKind: System
+            allowArbitraryValues: false
+        confirmation:
+          title: Confirme digitando o nome da aplicacao
+          type: string
+          description: >-
+            Acao irreversivel: os repositorios sao apagados do GitHub. Digite o
+            nome exato do System (ex.: checkout) para continuar.
+
+  steps:
+    - id: confirm
+      name: Conferir confirmacao
+      action: poc:app:confirm
+      input:
+        system: ${{ parameters.system }}
+        confirmation: ${{ parameters.confirmation }}
+
+    # A ordem importa: os passos 2 e 3 descobrem workloads e repositorios a
+    # partir do catalogo, entao o catalogo e limpo por ultimo.
+    - id: kubernetes
+      name: Remover workloads do Kubernetes
+      action: poc:kubernetes:delete-app
+      input:
+        system: ${{ parameters.system }}
+        namespace: apps
+
+    - id: github
+      name: Apagar repositorios no GitHub
+      action: poc:github:delete-repos
+      input:
+        system: ${{ parameters.system }}
+
+    - id: catalog
+      name: Remover do catalogo
+      action: poc:catalog:unregister-app
+      input:
+        system: ${{ parameters.system }}
+
+  output:
+    text:
+      - title: Aplicacao removida
+        content: |
+          **Kubernetes (namespace apps):** ${{ steps.kubernetes.output.deleted | join(', ') or 'nada a remover' }}
+
+          **Repositorios apagados:** ${{ steps.github.output.deleted | join(', ') or 'nenhum' }}
+
+          **Removido do catalogo:** ${{ steps.catalog.output.removed | join(', ') or 'nada' }}
+
+          O Jenkins remove os pipelines desses repositorios no proximo scan
+          (ate 1 minuto). As imagens antigas continuam no registry interno.

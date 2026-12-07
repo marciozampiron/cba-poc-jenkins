@@ -1,0 +1,8 @@
+services:
+  bff:
+    build: {context: ., dockerfile: bff/Dockerfile}
+    ports: ['3001:3001']
+  frontend:
+    build: {context: ., dockerfile: frontend/Dockerfile}
+    ports: ['8080:8080']
+    depends_on: [bff]

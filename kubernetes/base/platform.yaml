@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: backstage, namespace: platform-poc}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: backstage}}
+  template:
+    metadata: {labels: {app: backstage}}
+    spec:
+      serviceAccountName: backstage
+      containers:
+        - name: backstage
+          image: platform-poc/backstage:dev
+          imagePullPolicy: Never
+          ports: [{name: http, containerPort: 7007}]
+          env:
+            # Acesso via `make port-forward`: o navegador fala com localhost:7007,
+            # entao baseUrl e CORS precisam ser exatamente essa URL.
+            - {name: BACKSTAGE_BASE_URL, value: "http://localhost:7007"}
+            - {name: GITHUB_TOKEN, valueFrom: {secretKeyRef: {name: backstage-secrets, key: github-token}}}
+            # Aba "Jenkins" do catalogo (plugin jenkins-backend).
+            - {name: JENKINS_USERNAME, valueFrom: {secretKeyRef: {name: jenkins-admin, key: username}}}
+            - {name: JENKINS_PASSWORD, valueFrom: {secretKeyRef: {name: jenkins-admin, key: password}}}
+          readinessProbe: {httpGet: {path: /.backstage/health/v1/readiness, port: 7007}, initialDelaySeconds: 20}
+          resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 1Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: backstage, namespace: platform-poc}
+spec: {type: NodePort, selector: {app: backstage}, ports: [{port: 7007, targetPort: 7007}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: jenkins, namespace: platform-poc}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: jenkins}}
+  template:
+    metadata: {labels: {app: jenkins}}
+    spec:
+      serviceAccountName: jenkins
+      containers:
+        - name: jenkins
+          image: platform-poc/jenkins:dev
+          imagePullPolicy: Never
+          env:
+            - {name: CASC_JENKINS_CONFIG, value: /usr/share/jenkins/casc}
+            - {name: JAVA_OPTS, value: "-Djenkins.install.runSetupWizard=false"}
+            - {name: DOCKER_HOST, value: "tcp://localhost:2375"}
+            # Lidos pelo Makefile dos repos gerados: para onde vai o `make push`
+            # e em qual namespace o `make deploy` aplica (ver registry.yaml/apps.yaml).
+            - {name: IMAGE_REGISTRY, value: "10.96.0.50:5000"}
+            - {name: DEPLOY_NAMESPACE, value: apps}
+            # Criado por scripts/create-secret.sh (senha do .env ou aleatoria).
+            - {name: JENKINS_ADMIN_ID, valueFrom: {secretKeyRef: {name: jenkins-admin, key: username}}}
+            - {name: JENKINS_ADMIN_PASSWORD, valueFrom: {secretKeyRef: {name: jenkins-admin, key: password}}}
+            - {name: GITHUB_USER, valueFrom: {secretKeyRef: {name: backstage-secrets, key: github-user}}}
+            - {name: GITHUB_TOKEN, valueFrom: {secretKeyRef: {name: backstage-secrets, key: github-token}}}
+          ports: [{name: http, containerPort: 8080}, {name: agent, containerPort: 50000}]
+          volumeMounts: [{name: home, mountPath: /var/jenkins_home}]
+          resources: {requests: {cpu: 250m, memory: 768Mi}, limits: {memory: 1536Mi}}
+        - name: dind
+          image: docker:27-dind
+          securityContext: {privileged: true}
+          args: ["--insecure-registry=10.96.0.50:5000"]
+          env: [{name: DOCKER_TLS_CERTDIR, value: ""}]
+          volumeMounts: [{name: home, mountPath: /var/jenkins_home}]
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 768Mi}}
+      volumes: [{name: home, persistentVolumeClaim: {claimName: jenkins-home}}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: jenkins-home, namespace: platform-poc}
+spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 2Gi}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: jenkins, namespace: platform-poc}
+spec: {type: NodePort, selector: {app: jenkins}, ports: [{name: http, port: 8080, targetPort: 8080}, {name: agent, port: 50000}]}

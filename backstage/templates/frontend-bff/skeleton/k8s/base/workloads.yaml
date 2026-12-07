@@ -1,0 +1,59 @@
+# As imagens aqui sao so nomes logicos. O `make deploy` gera um overlay que
+# troca cada um por <registry>/<nome>:<commit> (kustomize `images`).
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: "${{ values.name }}-bff", labels: {backstage.io/kubernetes-id: "${{ values.name }}"}}
+spec:
+  # Sem `replicas`: a escala feita pelo portal sobrevive aos proximos deploys.
+  selector: {matchLabels: {app: "${{ values.name }}-bff"}}
+  template:
+    metadata: {labels: {app: "${{ values.name }}-bff", backstage.io/kubernetes-id: "${{ values.name }}"}}
+    spec:
+      containers:
+        - name: bff
+          image: "${{ values.name }}-bff"
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 3001}]
+          readinessProbe: {httpGet: {path: /health, port: 3001}}
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 256Mi}}
+---
+apiVersion: v1
+kind: Service
+# Nome prefixado pela app: varias apps convivem no mesmo namespace `apps`.
+metadata: {name: "${{ values.name }}-bff", labels: {backstage.io/kubernetes-id: "${{ values.name }}"}}
+spec: {selector: {app: "${{ values.name }}-bff"}, ports: [{port: 3001, targetPort: 3001}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: "${{ values.name }}-frontend", labels: {backstage.io/kubernetes-id: "${{ values.name }}"}}
+spec:
+  # Sem `replicas`: a escala feita pelo portal sobrevive aos proximos deploys.
+  selector: {matchLabels: {app: "${{ values.name }}-frontend"}}
+  template:
+    metadata: {labels: {app: "${{ values.name }}-frontend", backstage.io/kubernetes-id: "${{ values.name }}"}}
+    spec:
+      containers:
+        - name: frontend
+          image: "${{ values.name }}-frontend"
+          imagePullPolicy: IfNotPresent
+          env: [{name: BFF_HOST, value: "${{ values.name }}-bff"}]
+          ports: [{containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /, port: 8080}}
+          resources: {requests: {cpu: 50m, memory: 32Mi}, limits: {memory: 128Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: "${{ values.name }}-frontend", labels: {backstage.io/kubernetes-id: "${{ values.name }}"}}
+spec: {selector: {app: "${{ values.name }}-frontend"}, ports: [{port: 80, targetPort: 8080}]}
+---
+# Publica a aplicacao em http://${{ values.name }}.localhost:8088 (ingress-nginx).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: "${{ values.name }}-frontend", labels: {backstage.io/kubernetes-id: "${{ values.name }}"}}
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: "${{ values.name }}.localhost"
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: "${{ values.name }}-frontend", port: {number: 80}}}}

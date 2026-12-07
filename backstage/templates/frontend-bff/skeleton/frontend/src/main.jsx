@@ -1,0 +1,2 @@
+import React,{useEffect,useState}from'react';import{createRoot}from'react-dom/client';import'./style.css';
+function App(){const[m,setM]=useState("Carregando...");useEffect(()=>{fetch("/api/hello").then(r=>r.json()).then(r=>setM(r.message)).catch(()=>setM("BFF indisponível"))},[]);return <main><span>PLATFORM POC</span><h1>{"${{ values.name }}"}</h1><p>{"${{ values.description }}"}</p><section>{m}</section></main>}createRoot(document.getElementById("root")).render(<App/>);

@@ -1,0 +1,98 @@
+# Jenkins Configuration as Code.
+# Este arquivo e a unica fonte de verdade da configuracao do Jenkins.
+# `make clean && make up` reconstroi o servidor inteiro identico.
+
+jenkins:
+  systemMessage: |
+    POC Golden Path — Backstage + Jenkins.
+    Os jobs abaixo nao foram criados a mao: o Backstage cria o repositorio,
+    o Jenkins escaneia a conta e o pipeline aparece sozinho.
+  numExecutors: 2
+  mode: NORMAL
+
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: '${JENKINS_ADMIN_ID}'
+          password: '${JENKINS_ADMIN_PASSWORD}'
+
+  authorizationStrategy:
+    globalMatrix:
+      entries:
+        - user:
+            name: '${JENKINS_ADMIN_ID}'
+            permissions:
+              - 'Overall/Administer'
+        # Leitura anonima: o portal (e a plateia da demo) ve o status do build
+        # sem precisar de credencial. Escrita continua exigindo login.
+        - group:
+            name: 'anonymous'
+            permissions:
+              - 'Overall/Read'
+              - 'Job/Read'
+              - 'View/Read'
+
+security:
+  queueItemAuthenticator:
+    authenticators:
+      - global:
+          strategy: triggeringUsersAuthorizationStrategy
+
+unclassified:
+  location:
+    url: http://localhost:8080/
+    adminAddress: platform@example.com
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - usernamePassword:
+              scope: GLOBAL
+              id: 'github-pat'
+              username: '${GITHUB_USER}'
+              password: '${GITHUB_TOKEN}'
+              description: 'PAT usado apenas para escanear a conta e ler os repos'
+
+jobs:
+  - script: |
+      organizationFolder('poc-golden-path') {
+        displayName('POC — Golden Path')
+        description('''Descoberta automatica dos repositorios criados pelo template do Backstage.
+      Somente repos com o topico golden-path no GitHub entram aqui.''')
+
+        organizations {
+          github {
+            repoOwner('${GITHUB_USER}')
+            credentialsId('github-pat')
+            traits {
+              gitHubBranchDiscovery { strategyId(3) }
+              gitHubPullRequestDiscovery { strategyId(1) }
+              // O portao de entrada da esteira: so repos do golden path. Os
+              // templates do Backstage marcam os repos com o topico `golden-path`;
+              // os demais repos da conta (mesmo com Jenkinsfile) ficam de fora.
+              gitHubTopicsFilter { topicList('golden-path') }
+            }
+          }
+        }
+
+        projectFactories {
+          workflowMultiBranchProjectFactory {
+            scriptPath('Jenkinsfile')
+          }
+        }
+
+        // O Jenkins troca este trigger pelo padrao de 1 dia ao carregar o
+        // OrganizationFolder; init.groovy.d/org-folder-trigger.groovy reaplica 1m.
+        triggers {
+          periodicFolderTrigger { interval('1m') }
+        }
+
+        // Sem limites de dias/quantidade: quando um repositorio e apagado (ex.:
+        // template "Remover aplicacao" no Backstage), o pipeline dele some no
+        // proximo scan, em vez de ficar 7 dias como orfao.
+        orphanedItemStrategy {
+          discardOldItems { }
+        }
+      }

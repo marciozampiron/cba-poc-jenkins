@@ -1,0 +1,66 @@
+name: cba-poc
+
+# Por que um docker-in-docker em vez de montar /var/run/docker.sock?
+# Montando o socket do host, o `docker build` roda no daemon do host e o
+# contexto de build (que existe apenas dentro do container do Jenkins) nao e
+# visivel para ele. Compartilhando o volume jenkins_home entre o Jenkins e um
+# daemon dedicado, o workspace tem o MESMO path nos dois lados e tanto
+# `docker build .` quanto `-v $(PWD):/src` funcionam sem giria de path.
+
+services:
+  # Engine docker dedicado a esteira. Isolado do daemon do host.
+  dind:
+    image: docker:27-dind
+    container_name: poc-dind
+    privileged: true
+    environment:
+      DOCKER_TLS_CERTDIR: '' # sem TLS: exposto so na rede interna do compose
+    command:
+      - --insecure-registry=registry:5000
+    volumes:
+      - jenkins_home:/var/jenkins_home # mesmo path do Jenkins: build context funciona
+      - dind_storage:/var/lib/docker
+    networks: [poc]
+
+  jenkins:
+    build:
+      context: ./jenkins
+    container_name: poc-jenkins
+    depends_on: [dind, registry]
+    environment:
+      DOCKER_HOST: tcp://dind:2375
+      CASC_JENKINS_CONFIG: /usr/share/jenkins/casc
+      JAVA_OPTS: -Djenkins.install.runSetupWizard=false -Dhudson.model.DownloadService.noSignatureCheck=true
+      JENKINS_ADMIN_ID: ${JENKINS_ADMIN_ID:-admin}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?defina JENKINS_ADMIN_PASSWORD no .env}
+      GITHUB_USER: ${GITHUB_USER:?defina GITHUB_USER no .env}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:?defina GITHUB_TOKEN no .env}
+      TRIVY_CACHE_DIR: /var/jenkins_home/.cache/trivy
+      # Lido pelo Makefile dos repos gerados (make push). Sem DEPLOY_NAMESPACE
+      # aqui: no compose nao ha cluster, entao o estagio Deploy e pulado.
+      IMAGE_REGISTRY: registry:5000
+    ports:
+      - '8080:8080'
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - ./jenkins/casc:/usr/share/jenkins/casc:ro
+    networks: [poc]
+
+  # Destino do `docker push` da esteira. Faz o papel do ECR/Harbor/GAR.
+  registry:
+    image: registry:2
+    container_name: poc-registry
+    ports:
+      - '5000:5000'
+    volumes:
+      - registry_data:/var/lib/registry
+    networks: [poc]
+
+volumes:
+  jenkins_home:
+  dind_storage:
+  registry_data:
+
+networks:
+  poc:
+    driver: bridge

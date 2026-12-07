@@ -1,0 +1,1 @@
+resources: [namespace.yaml, apps.yaml, backstage-rbac.yaml, registry.yaml, platform.yaml]

@@ -1,0 +1,59 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: frontend-with-bff
+  title: Frontend com BFF
+  description: Cria um monorepo pronto para desenvolvimento, Jenkins e Kubernetes
+  tags: [nodejs, react, bff, jenkins, kubernetes]
+spec:
+  owner: user:default/guest
+  type: website
+  parameters:
+    - title: Identidade do produto
+      required: [name, description, owner]
+      properties:
+        name: {title: Nome, type: string, pattern: '^[a-z][a-z0-9-]+$', description: Use letras minúsculas números e hífens, 'ui:autofocus': true}
+        description: {title: Descrição, type: string}
+        owner: {title: Time responsável, type: string, default: 'group:default/guests', 'ui:field': OwnerPicker}
+    - title: Repositório
+      required: [repoUrl]
+      properties:
+        repoUrl: {title: Destino no GitHub, type: string, 'ui:field': RepoUrlPicker, 'ui:options': {allowedHosts: [github.com]}}
+        visibility:
+          title: Visibilidade
+          type: string
+          default: public
+          enum: [public, private]
+          enumNames:
+            - 'Público (branch protection funciona no plano free)'
+            - 'Privado (sem branch protection em conta pessoal free)'
+  steps:
+    - id: render
+      name: Gerar aplicação
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values: {name: "${{ parameters.name }}", description: "${{ parameters.description }}", owner: "${{ parameters.owner }}", destination: "${{ parameters.repoUrl }}", repo: "${{ (parameters.repoUrl | parseRepoUrl).repo }}"}
+    - id: publish
+      name: Criar repositório
+      action: publish:github
+      input:
+        repoUrl: "${{ parameters.repoUrl }}"
+        description: "${{ parameters.description }}"
+        defaultBranch: main
+        repoVisibility: "${{ parameters.visibility }}"
+        # Em conta pessoal no plano free, proteger branch de repo privado retorna
+        # 403 e derruba o passo inteiro. Expressao unica => vira booleano.
+        protectDefaultBranch: "${{ parameters.visibility == 'public' }}"
+        # PR obrigatorio na main, sem exigir aprovacao (conta pessoal).
+        requiredApprovingReviewCount: 0
+        # O Jenkins so descobre repositorios com este topico (casc/jenkins.yaml).
+        topics: [golden-path, frontend, bff]
+    - id: register
+      name: Registrar no catálogo
+      action: catalog:register
+      input: {repoContentsUrl: "${{ steps.publish.output.repoContentsUrl }}", catalogInfoPath: /catalog-info.yaml}
+  output:
+    links:
+      - {title: Repositório, url: "${{ steps.publish.output.remoteUrl }}"}
+      - {title: Catálogo, icon: catalog, entityRef: "${{ steps.register.output.entityRef }}"}

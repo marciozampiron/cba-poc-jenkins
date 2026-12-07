@@ -1,0 +1,82 @@
+app:
+  baseUrl: ${BACKSTAGE_BASE_URL}
+backend:
+  baseUrl: ${BACKSTAGE_BASE_URL}
+  listen: ':7007'
+  cors:
+    origin: ${BACKSTAGE_BASE_URL}
+    methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
+    credentials: true
+  # O Backstage cria um arquivo SQLite por plugin dentro deste diretorio
+  # (um caminho de arquivo unico nao e mais aceito na conexao base).
+  # Fica em /tmp do container: efemero, como a POC assume.
+  database:
+    client: better-sqlite3
+    connection:
+      directory: /tmp/backstage-db
+auth:
+  providers:
+    # A imagem roda com NODE_ENV=production, onde o Guest e bloqueado por
+    # padrao. Liberado de proposito: a POC nao tem IdP (ver "Limites" no README).
+    guest:
+      dangerouslyAllowOutsideDevelopment: true
+catalog:
+  locations:
+    - {type: file, target: ./examples/entities.yaml}
+    - type: file
+      target: ./examples/org.yaml
+      rules: [{allow: [User, Group]}]
+    - type: file
+      target: ./templates/frontend-bff/template.yaml
+      rules: [{allow: [Template]}]
+    - type: file
+      target: ./templates/fullstack-app/template.yaml
+      rules: [{allow: [Template]}]
+    - type: file
+      target: ./templates/decommission-app/template.yaml
+      rules: [{allow: [Template]}]
+    - type: file
+      target: ./templates/scale-app/template.yaml
+      rules: [{allow: [Template]}]
+    - type: file
+      target: ./templates/rollback-app/template.yaml
+      rules: [{allow: [Template]}]
+
+# Aba "Docs": o Backstage baixa o docs/ do repositorio e roda o mkdocs dentro
+# do proprio pod (instalado na imagem). Resultado em /tmp: efemero, regerado
+# sob demanda.
+techdocs:
+  builder: local
+  generator:
+    runIn: local
+  publisher:
+    type: local
+    local:
+      publishDirectory: /tmp/techdocs
+
+# Aba "Jenkins": historico de builds por repositorio (anotacao
+# jenkins.io/job-full-name no catalog-info). Credenciais vem do Secret
+# jenkins-admin; acesso pelo Service interno do cluster.
+jenkins:
+  instances:
+    - name: default
+      baseUrl: http://jenkins.platform-poc.svc.cluster.local:8080
+      username: ${JENKINS_USERNAME}
+      apiKey: ${JENKINS_PASSWORD}
+      crumbIssuer: true
+
+# Aba "Kubernetes" nas paginas dos componentes: o Backstage consulta o proprio
+# cluster com o ServiceAccount `backstage` (somente leitura, ver
+# kubernetes/base/backstage-rbac.yaml) e encontra os workloads pelo label
+# backstage.io/kubernetes-id.
+kubernetes:
+  serviceLocatorMethod:
+    type: multiTenant
+  clusterLocatorMethods:
+    - type: config
+      clusters:
+        - name: minikube
+          url: https://kubernetes.default.svc
+          authProvider: serviceAccount
+          caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+          skipMetricsLookup: true

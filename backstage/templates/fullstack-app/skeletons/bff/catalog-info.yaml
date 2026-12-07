@@ -1,0 +1,63 @@
+# O BFF e registrado primeiro e declara o System e a API que o frontend usa.
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: ${{ values.name }}
+  description: ${{ values.description | dump }}
+  links:
+    - url: http://${{ values.name }}.localhost:8088
+      title: Abrir aplicacao
+      icon: web
+spec:
+  owner: ${{ values.owner }}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ${{ values.name }}-bff
+  description: BFF de ${{ values.name }}
+  annotations:
+    github.com/project-slug: ${{ values.repoOwner }}/${{ values.name }}-bff
+    backstage.io/kubernetes-id: ${{ values.name }}
+    # Aba "Jenkins": builds do pipeline multibranch deste repositorio.
+    jenkins.io/job-full-name: poc-golden-path/${{ values.name }}-bff
+    # Aba "Docs": mkdocs.yml + docs/ deste repositorio.
+    backstage.io/techdocs-ref: dir:.
+  tags: [nodejs, bff, golden-path]
+  links:
+    - url: http://localhost:8080/job/poc-golden-path/job/${{ values.name }}-bff/
+      title: Esteira no Jenkins
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: experimental
+  owner: ${{ values.owner }}
+  system: ${{ values.name }}
+  providesApis: [${{ values.name }}-api]
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: ${{ values.name }}-api
+  description: API HTTP exposta pelo BFF de ${{ values.name }}
+spec:
+  type: openapi
+  lifecycle: experimental
+  owner: ${{ values.owner }}
+  system: ${{ values.name }}
+  definition: |
+    openapi: 3.0.3
+    info:
+      title: ${{ values.name }} BFF
+      version: 0.1.0
+    paths:
+      /health:
+        get:
+          summary: Health check
+          responses:
+            '200': {description: OK}
+      /api/hello:
+        get:
+          summary: Mensagem de boas-vindas para o frontend
+          responses:
+            '200': {description: OK}

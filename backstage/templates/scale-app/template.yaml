@@ -1,0 +1,64 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: scale-app
+  title: Escalar aplicacao
+  description: |
+    Ajusta o numero de replicas de uma aplicacao do golden path no
+    Kubernetes, sem kubectl. O resultado aparece na aba Kubernetes do catalogo.
+  tags:
+    - golden-path
+    - operacao
+spec:
+  owner: group:default/platform
+  type: service
+
+  parameters:
+    - title: Escala
+      required: [system, replicas]
+      properties:
+        system:
+          title: Aplicacao (System do catalogo)
+          type: string
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: [System]
+            defaultKind: System
+            allowArbitraryValues: false
+        component:
+          title: Componente
+          type: string
+          default: todos
+          enum: [todos, frontend, bff]
+          enumNames: [Frontend e BFF, So o frontend, So o BFF]
+        replicas:
+          title: Replicas
+          type: integer
+          default: 3
+          minimum: 0
+          maximum: 5
+          description: Guardrail da plataforma — no maximo 5; 0 pausa a aplicacao.
+
+  steps:
+    - id: scale
+      name: Ajustar replicas no Kubernetes
+      action: poc:kubernetes:scale-app
+      input:
+        system: ${{ parameters.system }}
+        component: ${{ parameters.component }}
+        replicas: ${{ parameters.replicas }}
+        namespace: apps
+
+  output:
+    links:
+      - title: Abrir no catalogo
+        icon: catalog
+        entityRef: ${{ parameters.system }}
+    text:
+      - title: Escala aplicada
+        content: |
+          ${{ steps.scale.output.scaled | join('  \n') }}
+
+          Os novos pods aparecem na aba **Kubernetes** dos componentes. A escala
+          continua valendo nos proximos deploys da esteira.

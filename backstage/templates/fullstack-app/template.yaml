@@ -1,0 +1,182 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: fullstack-app
+  title: Aplicacao Full-stack (React + BFF)
+  description: |
+    Cria a stack completa de uma aplicacao em DOIS repositorios: um frontend React
+    e o seu BFF em Node. Sai com repositorio protegido, esteira Jenkins, scan de
+    segredos (gitleaks) e de dependencias (trivy), imagem versionada por commit,
+    deploy no Minikube e tudo registrado no catalogo.
+  tags:
+    - recommended
+    - golden-path
+    - react
+    - nodejs
+    - jenkins
+spec:
+  owner: group:default/platform
+  type: service
+
+  parameters:
+    - title: Identificacao
+      required: [name, description]
+      properties:
+        name:
+          title: Nome da aplicacao
+          type: string
+          description: >-
+            Base dos dois repositorios. "checkout" gera checkout-frontend e checkout-bff.
+            Minusculas, numeros e hifen.
+          pattern: '^[a-z][a-z0-9-]{1,28}[a-z0-9]$'
+          maxLength: 30
+          ui:autofocus: true
+        description:
+          title: O que essa aplicacao faz
+          type: string
+          description: Uma frase. Vira a descricao do System no catalogo.
+
+    - title: Responsabilidade
+      required: [owner]
+      description: >-
+        Sem dono nao ha criacao. E o que impede o catalogo de encher de
+        componente orfao seis meses depois.
+      properties:
+        owner:
+          title: Time responsavel
+          type: string
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: [Group]
+
+    - title: Destino no GitHub
+      required: [repoOwner]
+      properties:
+        repoOwner:
+          title: Usuario ou organizacao do GitHub
+          type: string
+          description: >-
+            Onde os dois repositorios serao criados. Para o Jenkins encontra-los,
+            use a mesma conta configurada em GITHUB_USER.
+        visibility:
+          title: Visibilidade
+          type: string
+          default: public
+          enum: [public, private]
+          enumNames:
+            - 'Publico (branch protection funciona no plano free)'
+            - 'Privado (sem branch protection em conta pessoal free)'
+
+  steps:
+    # ---------------------------------------------------------------------
+    # BFF — criado primeiro porque o catalog-info dele declara o System e a API
+    # que o frontend vai referenciar.
+    # ---------------------------------------------------------------------
+    - id: render-bff
+      name: Gerar o BFF
+      action: fetch:template
+      input:
+        url: ./skeletons/bff
+        targetPath: ./bff
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          repoOwner: ${{ parameters.repoOwner }}
+
+    - id: publish-bff
+      name: Criar o repositorio do BFF
+      action: publish:github
+      input:
+        repoUrl: github.com?owner=${{ parameters.repoOwner }}&repo=${{ parameters.name }}-bff
+        description: 'BFF de ${{ parameters.name }} — ${{ parameters.description }}'
+        sourcePath: ./bff
+        defaultBranch: main
+        repoVisibility: ${{ parameters.visibility }}
+        # Seguranca herdada do golden path, nao configurada depois pelo time.
+        # Em conta pessoal free, proteger branch de repo privado retorna 403 e
+        # derruba o passo. Expressao unica => o Scaffolder entrega um booleano.
+        protectDefaultBranch: ${{ parameters.visibility == 'public' }}
+        requiredStatusCheckContexts: []
+        # Conta pessoal: o autor nao pode aprovar o proprio PR. PR continua
+        # obrigatorio na main (validado pelo Jenkins), mas sem aprovacao.
+        requiredApprovingReviewCount: 0
+        deleteBranchOnMerge: true
+        topics:
+          - golden-path
+          - bff
+
+    - id: register-bff
+      name: Registrar o BFF no catalogo
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps['publish-bff'].output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+    # ---------------------------------------------------------------------
+    # Frontend
+    # ---------------------------------------------------------------------
+    - id: render-frontend
+      name: Gerar o frontend
+      action: fetch:template
+      input:
+        url: ./skeletons/frontend
+        targetPath: ./frontend
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          repoOwner: ${{ parameters.repoOwner }}
+
+    - id: publish-frontend
+      name: Criar o repositorio do frontend
+      action: publish:github
+      input:
+        repoUrl: github.com?owner=${{ parameters.repoOwner }}&repo=${{ parameters.name }}-frontend
+        description: 'Frontend de ${{ parameters.name }} — ${{ parameters.description }}'
+        sourcePath: ./frontend
+        defaultBranch: main
+        repoVisibility: ${{ parameters.visibility }}
+        protectDefaultBranch: ${{ parameters.visibility == 'public' }}
+        requiredStatusCheckContexts: []
+        # Conta pessoal: o autor nao pode aprovar o proprio PR. PR continua
+        # obrigatorio na main (validado pelo Jenkins), mas sem aprovacao.
+        requiredApprovingReviewCount: 0
+        deleteBranchOnMerge: true
+        topics:
+          - golden-path
+          - frontend
+
+    - id: register-frontend
+      name: Registrar o frontend no catalogo
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps['publish-frontend'].output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: Repositorio do frontend
+        url: ${{ steps['publish-frontend'].output.remoteUrl }}
+      - title: Repositorio do BFF
+        url: ${{ steps['publish-bff'].output.remoteUrl }}
+      - title: Frontend no catalogo
+        icon: catalog
+        entityRef: ${{ steps['register-frontend'].output.entityRef }}
+      - title: BFF no catalogo
+        icon: catalog
+        entityRef: ${{ steps['register-bff'].output.entityRef }}
+      - title: Esteira no Jenkins
+        icon: dashboard
+        url: http://localhost:8080/job/poc-golden-path/
+    text:
+      - title: E agora?
+        content: |
+          Os dois repositorios ja nascem com `Jenkinsfile`. O Jenkins escaneia a
+          conta a cada minuto e cria os pipelines sozinho — nada precisa ser
+          clicado. Para nao esperar, rode `make scan-now` no repositorio da
+          plataforma (com `make port-forward` ativo).
+
+          Na `main`, cada repositorio passa por scan, testes, imagem com tag do
+          commit, push para o registry interno e deploy no namespace `apps`.

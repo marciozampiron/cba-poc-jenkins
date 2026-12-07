@@ -1,0 +1,4 @@
+site_name: ${{ values.name }}
+site_description: Frontend React + BFF Node de ${{ values.name }}
+plugins:
+  - techdocs-core

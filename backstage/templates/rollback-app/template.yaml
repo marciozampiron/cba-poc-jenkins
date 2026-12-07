@@ -1,0 +1,57 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: rollback-app
+  title: Rollback da aplicacao
+  description: |
+    Volta os Deployments de uma aplicacao do golden path para a versao
+    (imagem) anterior, como um `kubectl rollout undo`, direto pelo portal.
+  tags:
+    - golden-path
+    - operacao
+spec:
+  owner: group:default/platform
+  type: service
+
+  parameters:
+    - title: Rollback
+      required: [system]
+      properties:
+        system:
+          title: Aplicacao (System do catalogo)
+          type: string
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: [System]
+            defaultKind: System
+            allowArbitraryValues: false
+        component:
+          title: Componente
+          type: string
+          default: todos
+          enum: [todos, frontend, bff]
+          enumNames: [Frontend e BFF, So o frontend, So o BFF]
+
+  steps:
+    - id: rollback
+      name: Voltar para a revisao anterior
+      action: poc:kubernetes:rollback-app
+      input:
+        system: ${{ parameters.system }}
+        component: ${{ parameters.component }}
+        namespace: apps
+
+  output:
+    links:
+      - title: Abrir no catalogo
+        icon: catalog
+        entityRef: ${{ parameters.system }}
+    text:
+      - title: Rollback aplicado
+        content: |
+          ${{ steps.rollback.output.rolledBack | join('  \n') }}
+
+          Acompanhe o rollout na aba **Kubernetes**. O proximo commit na `main`
+          publica uma nova versao normalmente; para fixar a versao antiga, reverta
+          o commit no Git (GitOps continua sendo a fonte da verdade).

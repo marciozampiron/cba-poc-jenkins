@@ -1,0 +1,12 @@
+{
+  "name": "${{ values.name }}",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "node": ">=22.12.0" },
+  "workspaces": ["frontend", "bff"],
+  "scripts": {
+    "dev": "npm run dev --workspace bff & npm run dev --workspace frontend",
+    "test": "npm test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  }
+}

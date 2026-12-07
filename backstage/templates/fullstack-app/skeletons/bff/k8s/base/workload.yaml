@@ -1,0 +1,32 @@
+# A imagem aqui e so um nome logico. O `make deploy` gera um overlay que a
+# troca por <registry>/<nome>:<commit> (kustomize `images`).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${{ values.name }}-bff
+  labels: {backstage.io/kubernetes-id: "${{ values.name }}"}
+spec:
+  # Sem `replicas`: a escala definida pelo portal (template "Escalar
+  # aplicacao") sobrevive aos proximos deploys da esteira. Padrao do k8s = 1.
+  selector: {matchLabels: {app: "${{ values.name }}-bff"}}
+  template:
+    metadata:
+      labels: {app: "${{ values.name }}-bff", backstage.io/kubernetes-id: "${{ values.name }}"}
+    spec:
+      containers:
+        - name: bff
+          image: ${{ values.name }}-bff
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 3001}]
+          readinessProbe: {httpGet: {path: /health, port: 3001}}
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 256Mi}}
+---
+# O frontend encontra o BFF por este nome (variavel BFF_HOST do nginx).
+apiVersion: v1
+kind: Service
+metadata:
+  name: ${{ values.name }}-bff
+  labels: {backstage.io/kubernetes-id: "${{ values.name }}"}
+spec:
+  selector: {app: "${{ values.name }}-bff"}
+  ports: [{port: 3001, targetPort: 3001}]
