@@ -1,0 +1,14 @@
+stateDiagram-v2
+  direction LR
+  state "v3 · revisão 10<br/>(atual)" as V3
+  state "v2 · revisão 11<br/>(ReplicaSet da revisão 9 reaproveitado)" as V2
+  state "v3 · revisão 12<br/>(ReplicaSet da revisão 10 reaproveitado)" as V3b
+  [*] --> V3: deploy da main
+  V3 --> V2: rollback
+  V2 --> V3b: rollback de novo
+  V3b --> V2: rollback de novo
+  note right of V2
+    o rollback cria uma revisão nova,
+    por isso rodar duas vezes
+    alterna entre as duas versões
+  end note

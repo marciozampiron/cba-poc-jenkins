@@ -1,0 +1,17 @@
+flowchart LR
+  subgraph plat["namespace platform-poc"]
+    jsa["ServiceAccount jenkins"]
+    bsa["ServiceAccount backstage"]
+  end
+  subgraph apps["namespace apps"]
+    w["Deployments · Services · Ingresses"]
+    s["ReplicaSets · Pods · logs"]
+  end
+  sec[("Secrets")]
+  cl["Cluster inteiro"]
+  jsa -->|"Role jenkins-deployer:<br/>create · update · patch"| w
+  jsa -->|"get · list · watch"| s
+  bsa -->|"ClusterRole: só leitura<br/>(aba Kubernetes)"| cl
+  bsa -->|"Role backstage-decommission:<br/>scale · patch · delete"| w
+  jsa -. "❌ negado" .-> sec
+  bsa -. "❌ negado" .-> sec

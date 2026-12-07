@@ -117,8 +117,9 @@ make scan-now
 ## 5. Entregar: esteira e deploy (10 min)
 
 Enquanto a `checkout` builda, use a **vitrine**:
-- Jenkins → *POC — Golden Path* → `vitrine-bff`: branch `main` (builds #1 a #3) e os **PR-1** e **PR-2**.
-  > "A versão 2 entrou por pull request: o Jenkins validou o PR antes do merge. Nem o dono do repositório publica direto na `main`."
+- Jenkins → *POC — Golden Path* → `vitrine-bff`: branch `main` com os builds #1 a #4, um por merge (v1, v2, v3 e docs).
+- GitHub → `vitrine-bff` → *Pull requests* → *Closed* → PR #2: o check `continuous-integration/jenkins/pr-merge` verde. Depois do merge o Jenkins remove o job do PR, então a prova da validação fica no GitHub.
+  > "A versão 3 entrou por pull request: o Jenkins validou o PR antes do merge. Nem o dono do repositório publica direto na `main`."
 - Abra um build da `main` e mostre os estágios: **Scan** (gitleaks + trivy) → Install → Test → Build → Image → Push → Deploy.
   > "Segredo vazado ou CVE crítica com correção disponível quebram a esteira antes de virar imagem."
 - No Backstage, `vitrine-bff` → aba **Jenkins**: o mesmo histórico dentro do portal.

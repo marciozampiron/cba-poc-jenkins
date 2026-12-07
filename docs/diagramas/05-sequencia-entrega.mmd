@@ -1,0 +1,22 @@
+sequenceDiagram
+  autonumber
+  participant D as 👩‍💻 Dev
+  participant G as GitHub
+  participant J as Jenkins
+  participant R as Registry
+  participant K as Kubernetes (apps)
+  participant P as Backstage
+  D->>G: push em um branch e abre o pull request
+  D->>J: make scan-now (a POC não usa webhook)
+  J->>G: descobre o PR (tópico golden-path)
+  J->>J: Scan → Install → Test → Build
+  J-->>G: status continuous-integration/jenkins/pr-merge ✅
+  D->>G: merge na main (PR obrigatório)
+  J->>J: Scan → Install → Test → Build na main
+  J->>J: Image: docker build, tag = commit (12 caracteres)
+  J->>R: Push vitrine-bff:‹commit›
+  J->>K: kubectl apply -k (overlay) + rollout status
+  K->>R: pull da imagem nova
+  K-->>J: rollout concluído
+  P->>J: aba Jenkins mostra o build
+  P->>K: aba Kubernetes mostra pods novos e logs

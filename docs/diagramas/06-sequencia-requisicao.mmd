@@ -1,0 +1,27 @@
+sequenceDiagram
+  autonumber
+  participant U as 👤 Usuário
+  participant B as Navegador (React)
+  participant I as Ingress (ingress-nginx)
+  participant F as vitrine-frontend (nginx)
+  participant S as vitrine-bff (Express)
+  U->>B: abre http://vitrine.localhost:8088
+  B->>I: GET / (Host: vitrine.localhost)
+  I->>F: Service vitrine-frontend:80 → pod :8080
+  F-->>B: index.html + bundle do Vite
+  Note over F: log: GET / 200 0.000s | frase
+  B->>B: React monta a tela: "Carregando..."
+  B->>I: GET /api/hello
+  I->>F: mesma regra do Ingress
+  F->>S: proxy_pass http://vitrine-bff:3001/api/hello
+  activate S
+  S->>S: middleware mede o tempo da requisição
+  S-->>F: 200 {"message": "Frontend conectado ao BFF de vitrine 🚀 — v3"}
+  deactivate S
+  Note over S: log: GET /api/hello 200 1.2ms | frase
+  F-->>B: 200 (JSON repassado)
+  B->>U: mostra a mensagem do BFF
+  alt BFF fora do ar ou sem pods prontos
+    F-->>B: 502 Bad Gateway (HTML)
+    B->>U: "BFF indisponivel"
+  end

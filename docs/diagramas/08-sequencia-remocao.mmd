@@ -1,0 +1,16 @@
+sequenceDiagram
+  autonumber
+  participant D as 👩‍💻 Dev
+  participant P as Backstage (Scaffolder)
+  participant K as Kubernetes (apps)
+  participant G as GitHub
+  participant C as Catálogo
+  participant J as Jenkins
+  D->>P: Create → "Remover aplicacao": System + nome digitado
+  P->>P: poc:app:confirm (nome digitado ≠ System → para tudo)
+  P->>K: poc:kubernetes:delete-app → Deployments, Services, Ingress
+  P->>G: poc:github:delete-repos (só repos com tópico golden-path)
+  G-->>P: repositórios apagados
+  P->>C: poc:catalog:unregister-app → System, Components e API
+  P-->>D: resumo do que foi removido
+  J->>G: próximo scan: repositório sumiu → pipeline removido

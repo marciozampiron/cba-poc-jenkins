@@ -1,0 +1,18 @@
+sequenceDiagram
+  autonumber
+  participant D as 👩‍💻 Dev
+  participant P as Backstage (Scaffolder)
+  participant G as GitHub
+  participant C as Catálogo
+  participant J as Jenkins
+  D->>P: Create → "Aplicacao Full-stack": nome, time, owner, visibilidade
+  P->>P: valida o nome (regex) e renderiza o skeleton do BFF
+  P->>G: publish:github → ‹app›-bff (tópicos golden-path, bff, main protegida)
+  P->>C: catalog:register → System, Component ‹app›-bff, API ‹app›-api
+  P->>P: renderiza o skeleton do frontend
+  P->>G: publish:github → ‹app›-frontend (tópico golden-path)
+  P->>C: catalog:register → Component ‹app›-frontend
+  P-->>D: links para os repositórios e para o catálogo
+  D->>J: make scan-now (ou espera o ciclo de 1 min)
+  J->>G: Organization Folder filtra pelo tópico golden-path
+  J->>J: cria os pipelines multibranch e roda o build da main

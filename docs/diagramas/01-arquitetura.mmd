@@ -1,0 +1,28 @@
+flowchart LR
+  dev(["👩‍💻 Desenvolvedor"])
+  gh[("GitHub<br/>repos com tópico golden-path")]
+  subgraph mk["Minikube (profile platform-poc)"]
+    direction LR
+    subgraph plat["namespace platform-poc"]
+      direction TB
+      bs["Backstage<br/>portal · catálogo · TechDocs<br/>Scaffolder + ações customizadas"]
+      jk["Jenkins<br/>CasC + Job DSL<br/>+ docker-in-docker"]
+      reg[("Registry interno<br/>10.96.0.50:5000")]
+    end
+    subgraph apps["namespace apps"]
+      direction TB
+      ing["Ingress<br/>‹app›.localhost"]
+      fe["‹app›-frontend<br/>React + nginx"]
+      bff["‹app›-bff<br/>Node + Express"]
+      ing --> fe -->|"/api/*"| bff
+    end
+  end
+  dev -->|"1 · formulário (Create)"| bs
+  bs -->|"2 · cria repos + main protegida"| gh
+  gh -->|"catalog-info.yaml"| bs
+  jk -->|"3 · varre a conta (1 min)"| gh
+  jk -->|"4 · push ‹app›:commit"| reg
+  jk -->|"5 · kubectl apply -k"| apps
+  reg -.->|pull| apps
+  bs -.->|"lê pods/logs · escala<br/>rollback · remove"| apps
+  dev -->|"6 · http://‹app›.localhost:8088"| ing

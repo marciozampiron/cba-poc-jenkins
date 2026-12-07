@@ -3,6 +3,7 @@ kind: System
 metadata:
   name: "${{ values.name }}"
   description: ${{ values.description | dump }}
+  annotations: {backstage.io/techdocs-ref: "dir:."}
   links: [{url: "http://${{ values.name }}.localhost:8088", title: Abrir aplicacao, icon: web}]
 spec: {owner: "${{ values.owner }}"}
 ---
@@ -31,7 +32,11 @@ spec: {type: service, lifecycle: experimental, owner: "${{ values.owner }}", sys
 ---
 apiVersion: backstage.io/v1alpha1
 kind: API
-metadata: {name: "${{ values.name }}-api"}
+metadata:
+  name: "${{ values.name }}-api"
+  annotations:
+    # "View TechDocs" na API: documentacao do repositorio.
+    backstage.io/techdocs-ref: dir:.
 spec:
   type: openapi
   lifecycle: experimental

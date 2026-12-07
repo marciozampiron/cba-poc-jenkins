@@ -1,0 +1,19 @@
+stateDiagram-v2
+  state "Criada" as Criada
+  state "Na esteira" as Esteira
+  state "Publicada" as Publicada
+  state "Revertida" as Revertida
+  state "Removida" as Removida
+  [*] --> Criada: template "Aplicacao Full-stack"
+  Criada --> Esteira: make scan-now
+  Esteira --> Publicada: main verde → deploy em apps
+  Esteira --> Criada: esteira quebrou (scan, teste)
+  Publicada --> Esteira: PR mergeado (nova versão)
+  note right of Publicada
+    "Escalar aplicacao": 0 a 5 réplicas,
+    sem sair do estado Publicada
+  end note
+  Publicada --> Revertida: "Rollback da aplicacao"
+  Revertida --> Esteira: correção ou revert por PR
+  Publicada --> Removida: "Remover aplicacao" (nome digitado)
+  Removida --> [*]

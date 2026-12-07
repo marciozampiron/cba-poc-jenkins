@@ -1,0 +1,15 @@
+flowchart LR
+  subgraph todos["todo branch e pull request"]
+    direction LR
+    sc["Scan<br/>gitleaks + trivy"] --> in["Install<br/>npm ci"] --> te["Test"] --> bu["Build"]
+  end
+  subgraph main["só na main"]
+    direction LR
+    im["Image<br/>tag = commit"] --> pu["Push<br/>registry interno"] --> de["Deploy<br/>kustomize em apps"]
+  end
+  bu --> im
+  sc -. "segredo vazado ou CVE<br/>HIGH/CRITICAL com correção" .-> x(["❌ esteira quebra"])
+  classDef all fill:#FFFFFF,stroke:#0E1A2B,color:#0E1A2B
+  classDef m fill:#0F7C72,stroke:#0F7C72,color:#FFFFFF
+  class sc,in,te,bu all
+  class im,pu,de m

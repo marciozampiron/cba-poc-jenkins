@@ -1,0 +1,15 @@
+sequenceDiagram
+  autonumber
+  participant D as 👩‍💻 Dev
+  participant P as Backstage (Scaffolder)
+  participant K as API do Kubernetes (namespace apps)
+  D->>P: Create → "Escalar aplicacao": app, componente, réplicas (0 a 5)
+  P->>K: PATCH deployments/‹app›-bff/scale
+  K-->>P: réplicas ajustadas
+  D->>P: Create → "Rollback da aplicacao": app, "So o BFF"
+  P->>K: GET deployment (revisão atual) + GET replicasets do app
+  P->>P: escolhe o ReplicaSet de maior revisão abaixo da atual
+  P->>K: PATCH deployment com o template de pod desse ReplicaSet
+  K->>K: rollout: pods novos com a imagem anterior
+  P-->>D: resumo: revisão de origem e imagem aplicada
+  Note over D,K: igual a kubectl rollout undo, sem dar acesso ao cluster a ninguém
