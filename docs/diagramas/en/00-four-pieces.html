@@ -1,0 +1,47 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:2000px;height:1125px;background:#0f1a2c;font-family:Inter,sans-serif;color:#e8ecf2;position:relative;overflow:hidden}
+.abs{position:absolute}
+.eyebrow{left:100px;top:96px;font-size:25px;letter-spacing:4px;color:#c9cfd8;font-weight:400}
+.rule{left:462px;top:111px;width:1438px;height:1px;background:#3a465a}
+h1{position:absolute;left:96px;top:132px;font-family:'Inter Display',Inter;font-weight:300;font-size:80px;letter-spacing:-1px;color:#fff}
+.mono{font-family:'JetBrains Mono',monospace;color:#b6bec9}
+.sub{left:100px;top:252px;font-size:23px}
+.box{position:absolute;background:#1a2537;border:1.5px solid #4a5568;border-radius:12px;text-align:center;display:flex;flex-direction:column;justify-content:center}
+.box .t{font-size:40px;color:#fff;font-weight:400}
+.box .s{font-size:23px;color:#b6bec9;font-family:'JetBrains Mono',monospace;margin-top:4px;line-height:1.4}
+.lbl{position:absolute;font-family:'JetBrains Mono',monospace;font-size:23px;color:#b6bec9;line-height:1.4;white-space:nowrap}
+.os{left:1376px;top:320px;width:490px;height:676px;border:2px solid #f29e4c;border-radius:22px;background:#161f2e}
+.ost{left:1400px;top:342px;font-size:40px;color:#f29e4c}
+.osi{left:1400px;top:396px;font-size:23px;letter-spacing:3px;color:#c9cfd8}
+.ns{position:absolute;left:1401px;width:440px;border:1.5px solid #3e4a5e;border-radius:12px;background:#1a2537;padding:30px 16px 0 16px}
+.nst{font-family:'JetBrains Mono',monospace;font-size:23px;color:#2ec4b6;letter-spacing:1px;margin-bottom:8px}
+.chip{display:table;border:1.5px solid #4a5568;border-radius:6px;padding:4px 12px;font-size:27px;color:#e8ecf2;margin-bottom:10px;background:#1e2a3d}
+svg{position:absolute;left:0;top:0}
+</style></head><body>
+<div class="abs eyebrow">POC ARCHITECTURE</div><div class="abs rule"></div>
+<h1>Four pieces, one flow</h1>
+<div class="abs mono sub">Flow diagram:</div>
+<svg width="2000" height="1125"><defs><marker id="a" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" refX="18" refY="10" orient="auto"><path d="M0,2 L20,10 L0,18 z" fill="#9aa3b0"/></marker></defs>
+<g stroke="#9aa3b0" stroke-width="3" fill="none">
+<path d="M208,657 H356" marker-end="url(#a)"/>
+<path d="M528,596 V384 H738" marker-end="url(#a)"/>
+<path d="M1010,560 V456" marker-end="url(#a)"/>
+<path d="M1145,647 H1362" marker-end="url(#a)"/>
+<path d="M528,724 V946 H1362" marker-end="url(#a)"/>
+</g></svg>
+<div class="box" style="left:101px;top:617px;width:106px;height:82px"><div class="t" style="font-size:38px">Dev</div></div>
+<div class="box" style="left:368px;top:596px;width:323px;height:128px"><div class="t">Backstage</div><div class="s">(portal + catalog)</div></div>
+<div class="box" style="left:751px;top:327px;width:290px;height:116px"><div class="t">GitHub</div><div class="s">(repositories)</div></div>
+<div class="box" style="left:876px;top:560px;width:268px;height:136px"><div class="t">Jenkins</div><div class="s">(CI/CD as code)</div></div>
+<div class="lbl" style="left:232px;top:614px">form</div>
+<div class="lbl" style="left:540px;top:334px">creates repos</div>
+<div class="lbl" style="left:730px;top:472px;text-align:right;width:262px">discovers by<br>golden-path topic</div>
+<div class="lbl" style="left:1160px;top:568px;text-align:center;width:196px">build · scan ·<br>push · deploy</div>
+<div class="lbl" style="left:690px;top:902px">reads · scales · rollback · removes</div>
+<div class="abs os"></div>
+<div class="abs ost">OpenShift</div>
+<div class="abs osi">INSIDE OPENSHIFT:</div>
+<div class="ns" style="top:435px;height:262px"><div class="nst">NAMESPACE PLATFORM-POC:</div><div class="chip">backstage</div><div class="chip">jenkins + docker-in-docker</div><div class="chip">registry 10.96.0.50:5000</div></div>
+<div class="ns" style="top:712px;height:262px"><div class="nst">NAMESPACE APPS:</div><div class="chip">&lt;app&gt;-frontend</div><div class="chip">&lt;app&gt;-bff</div><div class="chip">Ingress &lt;app&gt;.localhost</div></div>
+</body></html>
