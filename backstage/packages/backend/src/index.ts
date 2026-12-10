@@ -21,6 +21,8 @@ backend.add(
 );
 // Acoes da POC para descomissionar aplicacoes (k8s, GitHub e catalogo).
 backend.add(import('./modules/pocDecommission'));
+// Promocao entre ambientes por PR no repo GitOps (Argo CD aplica).
+backend.add(import('./modules/pocGitops'));
 
 // Aba "Jenkins" nas paginas do catalogo (builds de cada repositorio).
 backend.add(import('@backstage-community/plugin-jenkins-backend'));

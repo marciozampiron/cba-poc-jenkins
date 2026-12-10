@@ -147,6 +147,11 @@ catalog:
         - allow: [Template]
 
     - type: file
+      target: ../../templates/promote-app/template.yaml
+      rules:
+        - allow: [Template]
+
+    - type: file
       target: ../../examples/org.yaml
       rules:
         - allow: [User, Group]

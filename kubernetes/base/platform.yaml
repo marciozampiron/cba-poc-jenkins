@@ -21,6 +21,9 @@ spec:
             # Aba "Jenkins" do catalogo (plugin jenkins-backend).
             - {name: JENKINS_USERNAME, valueFrom: {secretKeyRef: {name: jenkins-admin, key: username}}}
             - {name: JENKINS_PASSWORD, valueFrom: {secretKeyRef: {name: jenkins-admin, key: password}}}
+            # Template "Promover aplicacao" (acao poc:gitops:promote): abre PR neste repo.
+            - {name: GITHUB_USER, valueFrom: {secretKeyRef: {name: backstage-secrets, key: github-user}}}
+            - {name: GITOPS_REPO, value: "https://github.com/$(GITHUB_USER)/poc-gitops.git"}
           readinessProbe: {httpGet: {path: /.backstage/health/v1/readiness, port: 7007}, initialDelaySeconds: 20}
           resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 1Gi}}
 ---
@@ -39,6 +42,8 @@ spec:
     metadata: {labels: {app: jenkins}}
     spec:
       serviceAccountName: jenkins
+      # A esteira nao fala com o cluster (GitOps): sem token montado no pod.
+      automountServiceAccountToken: false
       containers:
         - name: jenkins
           image: platform-poc/jenkins:dev
@@ -47,15 +52,18 @@ spec:
             - {name: CASC_JENKINS_CONFIG, value: /usr/share/jenkins/casc}
             - {name: JAVA_OPTS, value: "-Djenkins.install.runSetupWizard=false"}
             - {name: DOCKER_HOST, value: "tcp://localhost:2375"}
-            # Lidos pelo Makefile dos repos gerados: para onde vai o `make push`
-            # e em qual namespace o `make deploy` aplica (ver registry.yaml/apps.yaml).
+            # Lido pelo Makefile dos repos gerados: para onde vai o `make push`
+            # (ver registry.yaml).
             - {name: IMAGE_REGISTRY, value: "10.96.0.50:5000"}
-            - {name: DEPLOY_NAMESPACE, value: apps}
             # Criado por scripts/create-secret.sh (senha do .env ou aleatoria).
             - {name: JENKINS_ADMIN_ID, valueFrom: {secretKeyRef: {name: jenkins-admin, key: username}}}
             - {name: JENKINS_ADMIN_PASSWORD, valueFrom: {secretKeyRef: {name: jenkins-admin, key: password}}}
             - {name: GITHUB_USER, valueFrom: {secretKeyRef: {name: backstage-secrets, key: github-user}}}
             - {name: GITHUB_TOKEN, valueFrom: {secretKeyRef: {name: backstage-secrets, key: github-token}}}
+            # Entrega por GitOps: o `make release` grava a versao de dev neste
+            # repo e o Argo CD aplica (ver kubernetes/argocd/). $(GITHUB_USER)
+            # e expandido pelo Kubernetes a partir da variavel acima.
+            - {name: GITOPS_REPO, value: "https://github.com/$(GITHUB_USER)/poc-gitops.git"}
           ports: [{name: http, containerPort: 8080}, {name: agent, containerPort: 50000}]
           volumeMounts: [{name: home, mountPath: /var/jenkins_home}]
           resources: {requests: {cpu: 250m, memory: 768Mi}, limits: {memory: 1536Mi}}

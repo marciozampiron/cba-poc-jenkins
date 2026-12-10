@@ -41,6 +41,9 @@ catalog:
     - type: file
       target: ./templates/rollback-app/template.yaml
       rules: [{allow: [Template]}]
+    - type: file
+      target: ./templates/promote-app/template.yaml
+      rules: [{allow: [Template]}]
 
 # Aba "Docs": o Backstage baixa o docs/ do repositorio e roda o mkdocs dentro
 # do proprio pod (instalado na imagem). Resultado em /tmp: efemero, regerado

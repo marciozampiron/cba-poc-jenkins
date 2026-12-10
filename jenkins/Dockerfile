@@ -38,13 +38,18 @@ RUN set -eux; \
       | tar -xz -C /usr/local/bin trivy; \
     gitleaks version; trivy --version
 
-# kubectl -> estagio Deploy. No pod usa o token do ServiceAccount `jenkins`,
-# que so pode mexer no namespace `apps` (ver kubernetes/base/apps.yaml).
+# kubectl -> so para o `make deploy` local dos repos gerados. No cluster a
+# esteira NAO faz deploy (GitOps: quem aplica e o Argo CD) e o pod do Jenkins
+# roda sem token de ServiceAccount (ver kubernetes/base/platform.yaml).
 RUN set -eux; \
     arch="$(dpkg --print-architecture)"; \
     curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${arch}/kubectl"; \
     chmod 0755 /usr/local/bin/kubectl; \
     kubectl version --client
+
+# Plugins antes da configuracao: mudar o casc nao baixa os plugins de novo.
+COPY plugins.txt /usr/share/jenkins/ref/plugins.txt
+RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
 
 # O casc fica FORA de /var/jenkins_home: no Kubernetes esse caminho e coberto
 # pelo PVC (que nao herda o conteudo da imagem) e a configuracao sumiria.
@@ -54,7 +59,9 @@ ENV CASC_JENKINS_CONFIG=/usr/share/jenkins/casc \
 # Sufixo .override: o Jenkins recopia para o JENKINS_HOME a cada start, mesmo
 # com o PVC ja populado por uma versao anterior.
 COPY init.groovy.d/org-folder-trigger.groovy /usr/share/jenkins/ref/init.groovy.d/org-folder-trigger.groovy.override
-COPY plugins.txt /usr/share/jenkins/ref/plugins.txt
-RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
+
+# Entrega por GitOps: `make release` dos repos gerados chama este script da
+# plataforma, que grava a versao no ambiente dev do repo GitOps.
+COPY --chmod=0755 gitops-release /usr/local/bin/gitops-release
 
 USER jenkins

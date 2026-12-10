@@ -1,0 +1,63 @@
+# GitOps do golden path. GITOPS_REPO_URL e trocado pelo `make argocd`
+# (https://github.com/<usuario>/poc-gitops.git).
+#
+# AppProject = guardrail: o que vem do repo GitOps so pode criar workloads
+# (nada de RBAC, Secrets ou recursos de cluster alem do proprio namespace) e so
+# em namespaces <system>-dev, <system>-qa e <system>-prd.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: {name: golden-path, namespace: argocd}
+spec:
+  description: Aplicacoes do golden path, entregues pelo repo GitOps.
+  sourceRepos: [GITOPS_REPO_URL]
+  destinations:
+    - {server: https://kubernetes.default.svc, namespace: "*-dev"}
+    - {server: https://kubernetes.default.svc, namespace: "*-qa"}
+    - {server: https://kubernetes.default.svc, namespace: "*-prd"}
+  clusterResourceWhitelist:
+    - {group: "", kind: Namespace}
+  namespaceResourceWhitelist:
+    - {group: apps, kind: Deployment}
+    - {group: "", kind: Service}
+    - {group: "", kind: ConfigMap}
+    - {group: networking.k8s.io, kind: Ingress}
+    - {group: autoscaling, kind: HorizontalPodAutoscaler}
+---
+# Uma Application por pasta apps/<system>/envs/<env>/<component> do repo
+# GitOps (ex.: vitrine-bff-qa -> namespace vitrine-qa). Pasta nova = app nova;
+# pasta apagada = app (e seus recursos) removida.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata: {name: golden-path, namespace: argocd}
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: GITOPS_REPO_URL
+        revision: main
+        directories:
+          - path: apps/*/envs/*/*
+  template:
+    metadata:
+      name: '{{ index .path.segments 1 }}-{{ index .path.segments 4 }}-{{ index .path.segments 3 }}'
+      labels:
+        system: '{{ index .path.segments 1 }}'
+        env: '{{ index .path.segments 3 }}'
+        component: '{{ index .path.segments 4 }}'
+      # Remover a Application tambem remove o que ela criou no cluster.
+      finalizers: [resources-finalizer.argocd.argoproj.io]
+    spec:
+      project: golden-path
+      source:
+        repoURL: GITOPS_REPO_URL
+        targetRevision: main
+        path: '{{ .path.path }}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ index .path.segments 1 }}-{{ index .path.segments 3 }}'
+      syncPolicy:
+        # prune: o que sai do Git sai do cluster. selfHeal: mudanca manual no
+        # cluster (kubectl edit/scale/rollout undo) e desfeita.
+        automated: {prune: true, selfHeal: true}
+        syncOptions: [CreateNamespace=true]
