@@ -1,0 +1,28 @@
+flowchart LR
+  subgraph app["repo da app (vitrine-bff)"]
+    c["commit 8cac757<br/>código + k8s/base"]
+  end
+  img[("imagem<br/>vitrine-bff:8cac7579c7a7")]
+  subgraph gitops["repo poc-gitops · apps/vitrine/envs/"]
+    direction TB
+    subgraph dev["dev/bff/"]
+      dk["kustomization.yaml<br/>host vitrine-dev.localhost"]
+      dv["version/<br/>k8s/base?ref=8cac757… + tag"]
+    end
+    subgraph qa["qa/bff/"]
+      qk["kustomization.yaml<br/>host vitrine-qa.localhost"]
+      qv["version/"]
+    end
+    subgraph prd["prd/bff/"]
+      pk["kustomization.yaml<br/>2 réplicas"]
+      pv["version/"]
+    end
+  end
+  c -->|"Jenkins: build + push"| img
+  c -->|"Jenkins: Release (automático)"| dv
+  dv -->|"PR de promoção<br/>merge automático"| qv
+  qv -->|"PR de promoção<br/>aprovação = merge"| pv
+  classDef v fill:#0F7C72,stroke:#0F7C72,color:#FFFFFF
+  classDef k fill:#E6F7F5,stroke:#0F7C72,color:#0E1A2B
+  class dv,qv,pv v
+  class dk,qk,pk k

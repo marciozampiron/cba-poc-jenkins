@@ -5,11 +5,12 @@ flowchart LR
   end
   subgraph main["main only"]
     direction LR
-    im["Image<br/>tag = commit"] --> pu["Push<br/>internal registry"] --> de["Deploy<br/>kustomize into apps"]
+    im["Image<br/>tag = commit"] --> pu["Push<br/>internal registry"] --> re["Release<br/>commit to envs/dev<br/>in the GitOps repo"]
   end
   bu --> im
+  re -. "Argo CD syncs<br/>‹app›-dev" .-> argo(["☸ dev is live"])
   sc -. "leaked secret or fixable<br/>HIGH/CRITICAL CVE" .-> x(["❌ pipeline fails"])
   classDef all fill:#FFFFFF,stroke:#0E1A2B,color:#0E1A2B
   classDef m fill:#0F7C72,stroke:#0F7C72,color:#FFFFFF
   class sc,in,te,bu all
-  class im,pu,de m
+  class im,pu,re m

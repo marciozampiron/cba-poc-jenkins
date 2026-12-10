@@ -1,11 +1,12 @@
 sequenceDiagram
   autonumber
   participant D as 👩‍💻 Dev
-  participant G as GitHub
+  participant G as GitHub (repo da app)
   participant J as Jenkins
   participant R as Registry
-  participant K as Kubernetes (apps)
-  participant P as Backstage
+  participant O as GitHub (poc-gitops)
+  participant A as Argo CD
+  participant K as Kubernetes (‹app›-dev)
   D->>G: push em um branch e abre o pull request
   D->>J: make scan-now (a POC não usa webhook)
   J->>G: descobre o PR (tópico golden-path)
@@ -15,8 +16,10 @@ sequenceDiagram
   J->>J: Scan → Install → Test → Build na main
   J->>J: Image: docker build, tag = commit (12 caracteres)
   J->>R: Push vitrine-bff:‹commit›
-  J->>K: kubectl apply -k (overlay) + rollout status
+  J->>O: Release: gitops-release grava envs/dev/bff/version (k8s/base?ref=‹commit› + tag)
+  Note over J,O: o Jenkins não tem token do cluster: a entrega é um commit
+  A->>O: polling (30 s): commit novo em main
+  A->>K: sync da Application vitrine-bff-dev
   K->>R: pull da imagem nova
-  K-->>J: rollout concluído
-  P->>J: aba Jenkins mostra o build
-  P->>K: aba Kubernetes mostra pods novos e logs
+  A-->>A: Synced · Healthy
+  D->>K: http://vitrine-dev.localhost:8088
