@@ -1,28 +1,33 @@
 flowchart LR
   dev(["👩‍💻 Desenvolvedor"])
-  gh[("GitHub<br/>repos com tópico golden-path")]
-  subgraph mk["Minikube (profile platform-poc)"]
-    direction LR
-    subgraph plat["namespace platform-poc"]
-      direction TB
-      bs["Backstage<br/>portal · catálogo · TechDocs<br/>Scaffolder + ações customizadas"]
-      jk["Jenkins<br/>CasC + Job DSL<br/>+ docker-in-docker"]
-      reg[("Registry interno<br/>10.96.0.50:5000")]
-    end
-    subgraph apps["namespace apps"]
-      direction TB
-      ing["Ingress<br/>‹app›.localhost"]
-      fe["‹app›-frontend<br/>React + nginx"]
-      bff["‹app›-bff<br/>Node + Express"]
-      ing --> fe -->|"/api/*"| bff
-    end
+  subgraph plat["Minikube · namespace platform-poc"]
+    direction TB
+    bs["Backstage<br/>portal · catálogo · TechDocs<br/>Scaffolder + ações customizadas"]
+    jk["Jenkins<br/>CasC + Job DSL + docker-in-docker<br/>(sem acesso ao cluster)"]
+    reg[("Registry interno<br/>10.96.0.50:5000")]
+  end
+  subgraph gh["GitHub"]
+    direction TB
+    repos[("repos das apps<br/>tópico golden-path")]
+    gitops[("poc-gitops<br/>fonte da verdade<br/>dev · qa · prd")]
+  end
+  subgraph argo["Minikube · namespace argocd"]
+    acd["Argo CD<br/>ApplicationSet golden-path<br/>prune + selfHeal"]
+  end
+  subgraph envs["Minikube · namespaces ‹app›-dev · ‹app›-qa · ‹app›-prd"]
+    direction TB
+    ing["Ingress<br/>‹app›-dev / ‹app›-qa / ‹app›.localhost"]
+    fe["‹app›-frontend<br/>React + nginx"]
+    bff["‹app›-bff<br/>Node + Express"]
+    ing --> fe -->|"/api/*"| bff
   end
   dev -->|"1 · formulário (Create)"| bs
-  bs -->|"2 · cria repos + main protegida"| gh
-  gh -->|"catalog-info.yaml"| bs
-  jk -->|"3 · varre a conta (1 min)"| gh
+  bs -->|"2 · cria repos + registra no catálogo"| repos
+  jk -->|"3 · varre a conta (1 min)"| repos
   jk -->|"4 · push ‹app›:commit"| reg
-  jk -->|"5 · kubectl apply -k"| apps
-  reg -.->|pull| apps
-  bs -.->|"lê pods/logs · escala<br/>rollback · remove"| apps
-  dev -->|"6 · http://‹app›.localhost:8088"| ing
+  jk -->|"5 · commit da versão em dev"| gitops
+  bs -->|"6 · PR de promoção dev → qa → prd"| gitops
+  gitops -->|"polling 30 s"| acd
+  acd -->|"7 · sync"| envs
+  reg -.->|pull| envs
+  dev -.->|"8 · http://‹app›.localhost:8088"| ing

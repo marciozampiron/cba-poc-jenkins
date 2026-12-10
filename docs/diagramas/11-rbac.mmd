@@ -1,17 +1,18 @@
 flowchart LR
-  subgraph plat["namespace platform-poc"]
-    jsa["ServiceAccount jenkins"]
-    bsa["ServiceAccount backstage"]
-  end
-  subgraph apps["namespace apps"]
-    w["Deployments · Services · Ingresses"]
-    s["ReplicaSets · Pods · logs"]
-  end
-  sec[("Secrets")]
-  cl["Cluster inteiro"]
-  jsa -->|"Role jenkins-deployer:<br/>create · update · patch"| w
-  jsa -->|"get · list · watch"| s
-  bsa -->|"ClusterRole: só leitura<br/>(aba Kubernetes)"| cl
-  bsa -->|"Role backstage-decommission:<br/>scale · patch · delete"| w
-  jsa -. "❌ negado" .-> sec
+  jsa["Jenkins<br/>ServiceAccount sem Role<br/>(token não montado)"]
+  bsa["Backstage<br/>ServiceAccount backstage"]
+  acd["Argo CD<br/>AppProject golden-path"]
+  gitops[("repo poc-gitops")]
+  cl["Cluster inteiro<br/>(Deployments, Pods, logs...)"]
+  w["‹app›-dev · ‹app›-qa · ‹app›-prd<br/>Deployments · Services · ConfigMaps<br/>Ingresses · HPAs"]
+  sec[("Secrets · RBAC<br/>recursos de cluster")]
+  jsa -->|"commit da versão em envs/dev<br/>(gitops-release, PAT)"| gitops
+  jsa -. "❌ nenhuma permissão" .-> cl
+  bsa -->|"PR de promoção<br/>(merge automático só em qa)"| gitops
+  bsa -->|"ClusterRole só leitura<br/>(aba Kubernetes + checagem de saúde)"| cl
   bsa -. "❌ negado" .-> sec
+  gitops -->|"lido pelo"| acd
+  acd -->|"cria e atualiza<br/>(whitelist do AppProject)"| w
+  acd -. "❌ fora da whitelist" .-> sec
+  classDef id fill:#0E1A2B,stroke:#0E1A2B,color:#FFFFFF
+  class jsa,bsa,acd id

@@ -1,0 +1,28 @@
+sequenceDiagram
+  autonumber
+  participant D as 👩‍💻 Dev
+  participant P as Backstage (poc:gitops:promote)
+  participant K as Kubernetes (‹app›-dev)
+  participant O as GitHub (poc-gitops)
+  participant V as GitHub Actions (kustomize)
+  participant A as Argo CD
+  D->>P: Create → "Promover aplicacao": vitrine, dev → qa, reason
+  P->>O: reads envs/dev/*/version and envs/qa/*/version
+  P->>P: same version at the target? → nothing to promote
+  P->>K: is the dev version running and healthy?
+  K-->>P: ready = desired ✅ (otherwise, stop)
+  P->>O: branch promote/vitrine-qa-‹ts› + 1 commit (copies version/)
+  P->>O: opens the PR: current → new table, diff links, requester, reason
+  O->>V: validate workflow: make validate (kustomize for every folder)
+  P->>V: waits for the kustomize check (up to 4 min)
+  V-->>P: success ✅
+  alt dev → qa
+    P->>O: squash merge + deletes the branch
+    A->>O: polling: new commit on main
+    A->>A: syncs vitrine-bff-qa and vitrine-frontend-qa
+    P-->>D: "promoted": links to the PR, the environment and Argo CD
+  else qa → prd
+    P-->>D: "PR waiting for approval" (checklist with change ticket)
+    D->>O: review and merge the PR (the approval)
+    A->>A: syncs vitrine-*-prd
+  end

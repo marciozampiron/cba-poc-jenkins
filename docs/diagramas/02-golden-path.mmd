@@ -1,10 +1,13 @@
 flowchart LR
-  A["1 · Criar<br/>template Full-stack"] --> B["2 · Entregar<br/>Jenkins: scan, testes,<br/>imagem, deploy"]
-  B --> C["3 · Entender<br/>catálogo, API,<br/>TechDocs, grafo"]
-  C --> D["4 · Operar<br/>escala e rollback<br/>pelo portal"]
-  D --> E["5 · Remover<br/>workloads, repos<br/>e catálogo"]
+  A["1 · Criar<br/>template Full-stack"] --> B["2 · Entregar<br/>Jenkins: scan, testes,<br/>imagem, release em dev"]
+  B --> P["3 · Promover<br/>dev → qa → prd<br/>PR no repo GitOps"]
+  P --> C["4 · Entender<br/>catálogo, API,<br/>TechDocs, grafo"]
+  C --> D["5 · Operar<br/>escala e rollback<br/>pelo portal"]
+  D --> E["6 · Remover<br/>workloads, repos<br/>e catálogo"]
   D -->|"nova versão por PR"| B
   classDef s fill:#E6F7F5,stroke:#0F7C72,color:#0E1A2B
+  classDef g fill:#0F7C72,stroke:#0F7C72,color:#FFFFFF
   classDef e fill:#FDEBD8,stroke:#F29E4C,color:#0E1A2B
   class A,B,C,D s
+  class P g
   class E e
