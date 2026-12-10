@@ -20,10 +20,15 @@ pipeline {
       when { allOf { branch 'main'; expression { env.IMAGE_REGISTRY != null && env.IMAGE_REGISTRY.trim() != '' } } }
       steps { sh 'make push' }
     }
-    stage('Deploy') {
-      // So existe quando o Jenkins roda dentro do Minikube (no compose nao ha cluster).
-      when { allOf { branch 'main'; expression { env.DEPLOY_NAMESPACE != null && env.DEPLOY_NAMESPACE.trim() != '' } } }
-      steps { sh 'make deploy' }
+    stage('Release') {
+      // GitOps: a esteira nao faz deploy. Grava esta versao no ambiente dev do
+      // repo GitOps e o Argo CD aplica. Sem GITOPS_REPO (compose) nao ha entrega.
+      when { allOf { branch 'main'; expression { env.GITOPS_REPO?.trim() && env.IMAGE_REGISTRY?.trim() } } }
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'github-pat', usernameVariable: 'GIT_USERNAME', passwordVariable: 'GIT_PASSWORD')]) {
+          sh 'make release'
+        }
+      }
     }
   }
   post { always { deleteDir() } }

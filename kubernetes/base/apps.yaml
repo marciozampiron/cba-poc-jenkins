@@ -1,38 +1,14 @@
-# Namespace onde a esteira publica as aplicacoes geradas pelo template.
+# Namespace legado das aplicacoes geradas. Com GitOps cada ambiente tem o seu
+# (<system>-dev, <system>-qa, <system>-prd), criado pelo Argo CD (ver
+# kubernetes/argocd/). Fica aqui enquanto os templates de operacao do portal
+# (escalar, rollback, remover) nao forem migrados para PR no repo GitOps.
 apiVersion: v1
 kind: Namespace
 metadata: {name: apps}
 ---
-# Identidade do Jenkins dentro do cluster. O kubectl do estagio Deploy usa o
-# token deste ServiceAccount automaticamente (config in-cluster).
+# Identidade do Jenkins dentro do cluster. Sem nenhum Role/RoleBinding: a
+# esteira nao faz deploy (quem aplica e o Argo CD) e o pod nem monta o token
+# (automountServiceAccountToken: false em platform.yaml).
 apiVersion: v1
 kind: ServiceAccount
 metadata: {name: jenkins, namespace: platform-poc}
----
-# Escopo minimo: o Jenkins so aplica Deployments/Services/Ingresses no namespace `apps`.
-# Nao enxerga Secrets nem o namespace da plataforma.
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata: {name: jenkins-deployer, namespace: apps}
-rules:
-  - apiGroups: [apps]
-    resources: [deployments]
-    verbs: [get, list, watch, create, update, patch]
-  - apiGroups: [""]
-    resources: [services]
-    verbs: [get, list, watch, create, update, patch]
-  - apiGroups: [networking.k8s.io]
-    resources: [ingresses]
-    verbs: [get, list, watch, create, update, patch]
-  - apiGroups: [apps]
-    resources: [replicasets]
-    verbs: [get, list, watch]
-  - apiGroups: [""]
-    resources: [pods, pods/log, events]
-    verbs: [get, list, watch]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata: {name: jenkins-deployer, namespace: apps}
-subjects: [{kind: ServiceAccount, name: jenkins, namespace: platform-poc}]
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: jenkins-deployer}

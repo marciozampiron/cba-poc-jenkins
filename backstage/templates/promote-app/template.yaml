@@ -1,0 +1,82 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: promote-app
+  title: Promover aplicacao
+  description: |
+    Leva a versao que esta rodando em dev para QA, ou de QA para producao,
+    abrindo um PR no repo GitOps. QA e self-service (merge automatico apos a
+    validacao); producao fica aguardando aprovacao. Quem aplica e o Argo CD.
+  tags:
+    - golden-path
+    - gitops
+    - operacao
+spec:
+  owner: group:default/platform
+  type: service
+
+  parameters:
+    - title: Promocao
+      required: [system, promotion]
+      properties:
+        system:
+          title: Aplicacao (System do catalogo)
+          type: string
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: [System]
+            defaultKind: System
+            allowArbitraryValues: false
+        promotion:
+          title: De onde para onde
+          type: string
+          default: dev-qa
+          # So os dois passos permitidos: nao ha como pular de dev para prd.
+          enum: [dev-qa, qa-prd]
+          enumNames:
+            - 'dev -> qa (merge automatico apos a validacao)'
+            - 'qa -> prd (PR para aprovacao)'
+        component:
+          title: Componente
+          type: string
+          default: todos
+          enum: [todos, frontend, bff]
+          enumNames: [Frontend e BFF, So o frontend, So o BFF]
+        reason:
+          title: Motivo (opcional)
+          type: string
+          description: Vai na descricao do PR, para quem aprova.
+          ui:widget: textarea
+
+  steps:
+    - id: promote
+      name: Abrir PR de promocao no repo GitOps
+      action: poc:gitops:promote
+      input:
+        system: ${{ parameters.system }}
+        component: ${{ parameters.component }}
+        promotion: ${{ parameters.promotion }}
+        reason: ${{ parameters.reason }}
+        autoMergeQa: true
+
+  output:
+    links:
+      - title: Pull request da promocao
+        icon: github
+        url: ${{ steps.promote.output.prUrl }}
+      - title: Abrir o ambiente
+        icon: web
+        url: ${{ steps.promote.output.envUrl }}
+      - title: Ver no Argo CD
+        icon: dashboard
+        url: ${{ steps.promote.output.argoUrl }}
+      - title: Abrir no catalogo
+        icon: catalog
+        entityRef: ${{ parameters.system }}
+    text:
+      - title: Resultado
+        content: |
+          **${{ steps.promote.output.status }}**
+
+          ${{ steps.promote.output.changes | join('  \n') }}

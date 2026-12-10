@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Entrega por GitOps (script da plataforma, embarcado na imagem do Jenkins).
+#
+# A esteira NAO acessa o cluster. Ela so grava, no repo GitOps, qual versao de
+# um componente deve rodar em `dev`; o Argo CD percebe o commit e aplica.
+#
+#   gitops-release <system> <component> <nome-logico>=<registry/imagem:tag>...
+#
+# Roda dentro do workspace do repo da aplicacao: o commit atual (HEAD) e a URL
+# do `origin` fixam os manifestos (k8s/base) no MESMO commit da imagem.
+#
+# Gera apps/<system>/envs/dev/<component>/version/kustomization.yaml. Promover
+# para qa/prd = copiar essa pasta `version/` (via PR) para o proximo ambiente.
+#
+# Credenciais: GIT_USERNAME/GIT_PASSWORD (withCredentials no Jenkinsfile). O
+# token so passa pelo credential helper, nunca pela linha de comando ou URL.
+set -euo pipefail
+
+usage() { echo "uso: gitops-release <system> <component> <nome>=<imagem:tag>..." >&2; exit 2; }
+[ $# -ge 3 ] || usage
+: "${GITOPS_REPO:?GITOPS_REPO nao definido}"
+: "${GIT_USERNAME:?}" "${GIT_PASSWORD:?}"
+
+system=$1 component=$2; shift 2
+env=dev
+source_repo=$(git remote get-url origin)
+source_repo=${source_repo%.git}
+commit=$(git rev-parse HEAD)
+
+# Identidade do bot para o commit E para o rebase de uma nova tentativa (o
+# rebase recria o commit e falha sem identidade no agente).
+export GIT_AUTHOR_NAME="Jenkins (POC)" GIT_AUTHOR_EMAIL="jenkins@poc.invalid"
+export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+
+git_auth() {
+  git -c credential.helper= \
+      -c credential.helper='!f() { echo "username=$GIT_USERNAME"; echo "password=$GIT_PASSWORD"; }; f' "$@"
+}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+git_auth clone --quiet --depth 1 --branch main "$GITOPS_REPO" "$work/gitops"
+cd "$work/gitops"
+
+dir="apps/$system/envs/$env/$component"
+mkdir -p "$dir/version"
+
+# Primeira entrega do componente: cria a configuracao do ambiente (dono: time
+# + plataforma). Fora de prd, o Ingress ganha o host do ambiente.
+if [ ! -f "$dir/kustomization.yaml" ]; then
+  cat > "$dir/kustomization.yaml" <<EOF
+# Configuracao de ${env} para ${system}/${component} (replicas, host, limites).
+# A versao (imagem + manifestos) fica em version/ e e gravada pela esteira.
+resources: [version]
+patches:
+  - target: {kind: Ingress}
+    patch: |-
+      - {op: replace, path: /spec/rules/0/host, value: ${system}-${env}.localhost}
+EOF
+fi
+
+{
+  echo "# Gerado pela esteira a partir de ${source_repo}/commit/${commit}"
+  echo "# Promover = copiar esta pasta (version/) para o proximo ambiente, via PR."
+  echo "resources:"
+  echo "  - ${source_repo}//k8s/base?ref=${commit}"
+  echo "images:"
+  for spec in "$@"; do
+    name=${spec%%=*} ref=${spec#*=}
+    [ "$name" != "$spec" ] || usage
+    echo "  - {name: ${name}, newName: ${ref%:*}, newTag: \"${ref##*:}\"}"
+  done
+} > "$dir/version/kustomization.yaml"
+
+git add -A
+if git diff --cached --quiet; then
+  echo "gitops-release: $dir ja esta em ${commit:0:12}, nada a fazer"
+  exit 0
+fi
+git commit --quiet -m "${system}/${component}: ${env} -> ${commit:0:12}" \
+  -m "Origem: ${source_repo}/commit/${commit}"
+
+# Frontend e BFF podem entregar ao mesmo tempo: rebase e nova tentativa.
+for attempt in 1 2 3; do
+  if git_auth push --quiet origin HEAD:main; then
+    echo "gitops-release: ${system}/${component} em ${env} -> ${commit:0:12} ($(git rev-parse --short HEAD))"
+    exit 0
+  fi
+  echo "gitops-release: push recusado (tentativa $attempt), refazendo sobre o main" >&2
+  git_auth pull --quiet --rebase origin main
+done
+echo "gitops-release: nao foi possivel publicar em $GITOPS_REPO" >&2
+exit 1

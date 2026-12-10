@@ -36,8 +36,8 @@ services:
       GITHUB_USER: ${GITHUB_USER:?defina GITHUB_USER no .env}
       GITHUB_TOKEN: ${GITHUB_TOKEN:?defina GITHUB_TOKEN no .env}
       TRIVY_CACHE_DIR: /var/jenkins_home/.cache/trivy
-      # Lido pelo Makefile dos repos gerados (make push). Sem DEPLOY_NAMESPACE
-      # aqui: no compose nao ha cluster, entao o estagio Deploy e pulado.
+      # Lido pelo Makefile dos repos gerados (make push). Sem GITOPS_REPO
+      # aqui: no compose nao ha Argo CD, entao o estagio Release e pulado.
       IMAGE_REGISTRY: registry:5000
     ports:
       - '8080:8080'

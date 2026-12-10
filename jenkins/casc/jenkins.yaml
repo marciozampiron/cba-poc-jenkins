@@ -53,7 +53,7 @@ credentials:
               id: 'github-pat'
               username: '${GITHUB_USER}'
               password: '${GITHUB_TOKEN}'
-              description: 'PAT usado apenas para escanear a conta e ler os repos'
+              description: 'PAT: escaneia a conta, le os repos e grava a versao de dev no repo GitOps'
 
 jobs:
   - script: |

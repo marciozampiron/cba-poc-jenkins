@@ -1,0 +1,31 @@
+# Argo CD da POC: versao fixa, sem HA, sem SSO (dex) e sem notificacoes.
+# `make argocd` aplica com --server-side (os CRDs passam do limite do apply comum)
+# e depois o golden-path.yaml (AppProject + ApplicationSet).
+namespace: argocd
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml
+patches:
+  # Sem webhook (o GitHub nao alcanca o Minikube), o Argo CD so percebe um
+  # commit novo no polling. O padrao de 3 min deixaria a demo lenta.
+  - target: {kind: ConfigMap, name: argocd-cm}
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: argocd-cm}
+      data:
+        timeout.reconciliation: 30s
+  # UI via `kubectl port-forward` em http://localhost:8090 (sem TLS local).
+  - target: {kind: ConfigMap, name: argocd-cmd-params-cm}
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: argocd-cmd-params-cm}
+      data:
+        server.insecure: "true"
+  - target: {kind: Deployment, name: argocd-dex-server}
+    patch: |-
+      - {op: replace, path: /spec/replicas, value: 0}
+  - target: {kind: Deployment, name: argocd-notifications-controller}
+    patch: |-
+      - {op: replace, path: /spec/replicas, value: 0}
